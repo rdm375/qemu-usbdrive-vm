@@ -1,0 +1,21 @@
+#!/usr/bin/bash
+
+OVMF_CODE="/usr/share/OVMF/OVMF_CODE_4M.secboot.fd"
+OVMF_VARS="/usr/share/OVMF/OVMF_VARS_4M.fd"
+
+[[ -f "$OVMF_CODE" ]] || { echo "Missing OVMF code: $OVMF_CODE	" >&2; exit 1; }
+[[ -f "$OVMF_VARS" ]] || { echo "Missing OVMF vars: $OVMF_VARS" >&2; exit 1; }
+
+
+sudo qemu-system-x86_64 \
+  -enable-kvm \
+  -machine q35 \
+  -cpu host \
+  -m 4096 \
+  -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
+  -drive if=pflash,format=raw,file="$OVMF_VARS" \
+  -drive file=/dev/sda,format=raw,if=none,id=usbdisk,cache=none,aio=native \
+  -device usb-ehci,id=ehci \
+  -device usb-storage,drive=usbdisk \
+  -boot order=c \
+  -display gtk
