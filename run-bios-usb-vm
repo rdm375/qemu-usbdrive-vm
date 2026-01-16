@@ -1,10 +1,39 @@
-#!/usr/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
+# Default drive
+DRIVE_DEV="${1:-/dev/sda}"
+
+# Basic sanity check
+if [[ ! -b "$DRIVE_DEV" ]]; then
+  echo "Error: $DRIVE_DEV is not a valid block device" >&2
+  exit 1
+fi
 
 sudo qemu-system-x86_64 \
   -enable-kvm \
   -machine pc \
   -cpu host \
   -m 4096 \
-  -drive file=/dev/sda,format=raw,if=ide,cache=none,aio=native \
-  -boot menu=on
+  -drive file="$DRIVE_DEV",format=raw,if=ide,cache=none,aio=native \
+  -boot menu=on \
+  -device virtio-net-pci,netdev=n0 \
+  -netdev user,id=n0 \
+  -display none \
+  -device virtio-vga \
+  -spice addr=127.0.0.1,port=5900,disable-ticketing=on \
+  -device virtio-serial-pci \
+  -chardev spicevmc,id=vdagent,name=vdagent \
+  -device virtserialport,chardev=vdagent,name=com.redhat.spice.0 \
+&
+
+QEMU_PID=$!
+
+# Wait for SPICE port
+for _ in {1..50}; do
+  ss -lnt | grep -q ':5900' && break
+  sleep 0.1
+done
+
+remote-viewer spice://127.0.0.1:5900 &
+wait "$QEMU_PID"
